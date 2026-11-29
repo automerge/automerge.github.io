@@ -29,7 +29,7 @@ const commands = {
     help: "Build the website once. Drafts are excluded by default.",
     cmd: () => {
       // For this command, draft pages are *excluded* by default, but you can include them with --draft
-      Env.draft = args.values.draft
+      Env.draft = args.values.draft ?? false
 
       build()
     },
@@ -108,16 +108,16 @@ const commands = {
 
 const args = parseArgs({
   options: {
-    "draft": { type: "boolean", default: false },
-    "no-draft": { type: "boolean", default: false },
-    "fonts": { type: "boolean", default: true },
-    "verbose": { type: "boolean", default: false },
+    draft: { type: "boolean" }, // the default depends on which command is run
+    fonts: { type: "boolean", default: true },
+    verbose: { type: "boolean", default: false },
   },
   allowPositionals: true,
+  allowNegative: true,
 })
 
 // For most commands, draft pages are included by default, but you can exclude them with --no-draft
-Env.draft = !args.values["no-draft"]
+Env.draft = args.values.draft ?? true
 Env.subsetFonts = args.values.fonts
 Env.verbose = args.values.verbose
 
