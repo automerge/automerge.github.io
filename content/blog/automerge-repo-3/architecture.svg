@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 500" width="100%" style="max-width: 640px" role="img" aria-labelledby="title desc">
+  <title id="title">Automerge Repo 3.0 architecture</title>
+  <desc id="desc">Your app, through the React, Svelte or Solid bindings, works with DocHandles, and uses the Repo to create, find and query them. The Repo gives your app DocHandles, which can hold different doc types and carry extensions from the backend. The Repo talks to one backend, which implements the SedimentreeBackend interface. The backends shown are the recommended SubductionBackend, which handles storage and network, and the optional KeyhiveBackend, which adds encryption and access control and runs on Subduction.</desc>
+  <style>
+    .box { stroke: #222; stroke-width: 1.5; }
+    .app { fill: #f6ecc9; }
+    .core { fill: #fc3; }
+    .keyhive { fill: #d8c9f2; stroke: #888; stroke-width: 2; stroke-dasharray: 6 4; }
+    .subduction { fill: #b9e2e6; }
+    .container { fill: rgba(136, 136, 136, 0.14); stroke: #888; stroke-width: 1.5; }
+    .wire { stroke: #888; stroke-width: 2; fill: none; }
+    .icon { stroke: #222; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .title { fill: #222; font: 600 15px Overpass, system-ui, sans-serif; }
+    .sub { fill: #222; font: 12.5px Overpass, system-ui, sans-serif; }
+    .label { fill: #888; font: 13px "Overpass Mono", ui-monospace, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#888"/>
+    </marker>
+  </defs>
+
+  <!-- Your app -->
+  <rect class="box app" x="120" y="10" width="400" height="70" rx="8"/>
+  <g class="icon" transform="translate(138 29)">
+    <rect x="0" y="0" width="34" height="28" rx="3"/>
+    <path d="M0 8 H34"/>
+    <circle cx="5" cy="4" r="0.8"/><circle cx="9.5" cy="4" r="0.8"/><circle cx="14" cy="4" r="0.8"/>
+    <path d="M7 15 H20 M7 20 H26"/>
+  </g>
+  <text class="title" x="190" y="40">Your app</text>
+  <text class="sub" x="190" y="62">React hooks · Svelte stores · Solid primitives</text>
+
+  <line class="wire" x1="320" y1="83" x2="320" y2="237" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <line class="wire" x1="390" y1="83" x2="390" y2="122" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+
+  <!-- DocHandle -->
+  <rect class="box core" x="350" y="125" width="230" height="70" rx="8"/>
+  <g class="icon" transform="translate(362 143)">
+    <path d="M2 0 H16 L24 8 V32 H2 Z"/>
+    <path d="M16 0 V8 H24"/>
+    <path d="M7 15 H19 M7 20 H19 M7 25 H15"/>
+  </g>
+  <text class="title" x="402" y="155">DocHandle</text>
+  <text class="sub" x="402" y="177">doc types · extensions</text>
+
+  <!-- Repo and DocHandle -->
+  <line class="wire" x1="390" y1="237" x2="390" y2="198" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+
+  <!-- Repo -->
+  <rect class="box core" x="215" y="240" width="210" height="70" rx="8"/>
+  <g class="icon" transform="translate(227 258)">
+    <rect x="10" y="0" width="20" height="24" rx="2"/>
+    <rect x="5" y="4" width="20" height="24" rx="2" fill="#fc3"/>
+    <rect x="0" y="8" width="20" height="24" rx="2" fill="#fc3"/>
+    <path d="M5 17 H15 M5 22 H15"/>
+  </g>
+  <text class="title" x="267" y="270">Repo</text>
+  <text class="sub" x="267" y="292">create · find · query</text>
+
+  <!-- Backend container -->
+  <line class="wire" x1="320" y1="313" x2="320" y2="352" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <rect class="container" x="29" y="355" width="582" height="135" rx="12"/>
+  <text class="label" x="45" y="377">SedimentreeBackend</text>
+
+  <!-- KeyhiveBackend -->
+  <rect class="box keyhive" x="45" y="395" width="275" height="80" rx="8"/>
+  <g class="icon" transform="translate(57 418)">
+    <path d="M7 13 V8 A7 7 0 0 1 21 8 V13"/>
+    <rect x="2" y="13" width="24" height="19" rx="3"/>
+    <circle cx="14" cy="21" r="2"/>
+    <path d="M14 23 V27"/>
+  </g>
+  <text class="title" x="97" y="423">KeyhiveBackend</text>
+  <text class="sub" x="97" y="445">encryption · access control</text>
+  <text class="sub" x="97" y="463">optional · runs on Subduction</text>
+
+  <!-- SubductionBackend -->
+  <rect class="box subduction" x="340" y="395" width="255" height="80" rx="8"/>
+  <g class="icon" transform="translate(350 419)">
+    <path d="M26 11 A12 12 0 0 0 5 8"/>
+    <path d="M4 2 V8 H10"/>
+    <path d="M2 19 A12 12 0 0 0 23 22"/>
+    <path d="M24 28 V22 H18"/>
+  </g>
+  <text class="title" x="392" y="423">SubductionBackend</text>
+  <text class="sub" x="392" y="445">storage · network</text>
+  <text class="sub" x="392" y="463">recommended</text>
+</svg>
