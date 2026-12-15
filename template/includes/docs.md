@@ -15,6 +15,7 @@
 
 Guides
 
+- [Migrating from Automerge Repo 2 to Automerge Repo 3](/docs/guides/migrating-from-automerge-repo-2-to-automerge-repo-3/)
 - [Migrating from Automerge 2 to Automerge 3](/docs/guides/migrating-from-automerge-2-to-automerge-3/)
 - [Using Automerge with LLMs](/docs/guides/using-automerge-with-llms/)
 
@@ -37,11 +38,14 @@ Reference
   - [Rich Text](/docs/reference/documents/rich-text/)
   - [Conflicts](/docs/reference/documents/conflicts/)
 - [Repositories](/docs/reference/repositories/)
-  - [Storage](/docs/reference/repositories/storage/)
-  - [Networking](/docs/reference/repositories/networking/)
   - [DocHandles](/docs/reference/repositories/dochandles/)
-  - [Ephemeral Data](/docs/reference/repositories/ephemeral/)
-  - [Refs](/docs/reference/repositories/refs/)
+  - [Ephemeral Data & Presence](/docs/reference/repositories/ephemeral/)
+  - [Sub-handles](/docs/reference/repositories/sub-handles/)
+  - [Framework Bindings](/docs/reference/repositories/framework-bindings/)
+- [Subduction](/docs/reference/subduction/)
+  - [Storage](/docs/reference/subduction/storage/)
+  - [Networking](/docs/reference/subduction/networking/)
+  - [Sync Policy](/docs/reference/subduction/sync-policy/)
 - Under the hood
   - [Storage](/docs/reference/under-the-hood/storage/)
   - [Merge Rules](/docs/reference/under-the-hood/merge-rules/)

@@ -3,15 +3,59 @@ title: The JavaScript packages
 template: docs
 ---
 
-The JavaScript API has been through several iterations and is currently split over a few libraries. In greenfield applications, here's how the library is intended to be used:
+The JavaScript ecosystem is split across a small set of modular packages so you
+only install the backend, adapters, and framework bindings you need.
 
-Install both the `@automerge/automerge` and `@automerge/automerge-repo` packages. Then install the networking and storage plugins you need (typically `@automerge/automerge-repo-network-*` and `@automerge/automerge-repo-storage-*`) packages. Take a look at the cookbook for examples of different ways of using these.
+## Core packages
 
-## `@automerge/react` and `@automerge/vanillajs`
+- [`@automerge/automerge`](https://www.npmjs.com/package/@automerge/automerge):
+  the core CRDT data structures, binary storage format, and merge engine.
+- [`@automerge/automerge-repo`](https://www.npmjs.com/package/@automerge/automerge-repo):
+  `Repo`, `DocHandle`, `DocumentQuery`, `Presence`, and the pluggable
+  `SedimentreeBackend` contract (includes an in-memory `MemoryBackend` for
+  tests).
 
-For React and vanilla JS applications we offer the [`@automerge/react`](https://www.npmjs.com/package/@automerge/react) and [`@automerge/vanillajs`](https://www.npmjs.com/package/@automerge/vanillajs) packages respectively. These packages re-export the public items from `automerge` and `automerge-repo` and several common network and storage adapters for your convenience.
+## Subduction backend and adapters
 
+Most applications pair `automerge-repo` with the
+[Subduction](/docs/reference/subduction/) backend and whichever storage and
+network adapters match their runtime:
+
+- `@automerge/automerge-repo-subduction`: `SubductionBackend`, `syncPolicy`
+  helpers, and the ephemeral messaging extension.
+- `@automerge/automerge-repo-subduction-storage-indexeddb`: browser persistence
+  using IndexedDB.
+- `@automerge/automerge-repo-subduction-storage-sqlite`: Node.js persistence
+  using built-in `node:sqlite`.
+- `@automerge/automerge-repo-subduction-network-websocket`: WebSocket client
+  (`WebSocketNetworkAdapter`) and server (`WebSocketListenerAdapter`).
+- `@automerge/automerge-repo-subduction-network-messagechannel`: browser
+  page/worker/iframe sync over `MessageChannel`.
+
+*(For end-to-end encryption and access control, `@automerge/automerge-repo-keyhive`
+is also in development as an alpha package.)*
+
+## Framework bindings
+
+- [`@automerge/react`](https://www.npmjs.com/package/@automerge/react):
+  convenience package combining `@automerge/automerge-repo` and the React hooks
+  (`createRepoHooks`). Note that it does not bundle a backend or adapters —
+  install the Subduction backend and adapters alongside it.
+- `@automerge/automerge-repo-react-hooks`: React hooks alone (`createRepoHooks`,
+  `useDocument`, `useDocHandle`, `usePresence`, etc.).
+- `@automerge/automerge-repo-solid-primitives`: SolidJS fine-grained projections
+  and signals (`createRepoPrimitives`, `useDocument`, `useDocSignal`,
+  `usePresence`).
+- `@automerge/automerge-repo-svelte-store`: Svelte 3/4/5 reactive stores
+  (`createAutomergeStore`, `setContextRepo`, `document`).
+
+See [Framework Bindings](/docs/reference/repositories/framework-bindings/) for
+usage examples.
 
 ## Relationship between `@automerge/automerge` and `@automerge/automerge-repo`
 
-The core Automerge libraries (both the original classic library and the WASM implementation) offer a compact storage format and a network agnostic sync protocol, but they don't actually do the work of wiring these things up to real storage engines (such as filesystems) or transports (such as websockets). `automerge-repo` implements all of this plumbing and is how we recommend using Automerge going forward.
+`@automerge/automerge` implements the CRDT data model, history, and compact
+binary format, but has no knowledge of storage engines, network transports, or
+managing multiple documents at once. `@automerge/automerge-repo` — together with
+a backend such as [Subduction](/docs/reference/subduction/) — provides all of
+that plumbing and is the recommended way to build applications with Automerge.

@@ -3,75 +3,89 @@ title: Storage
 template: docs
 ---
 
-In the [tutorial](/docs/tutorial) section we introduced a simple task list which synchronizes a todo list between any number of tabs. If you close all the tabs and open a new one you will see that the value of the todo list is persisted. How is this working? What's going on?
+When you edit a document through a `Repo` backed by
+[Subduction](/docs/reference/subduction/), every change is persisted locally —
+for example in IndexedDB in the browser or SQLite in Node.js — and survives
+restarts and offline editing. This page explains how Subduction represents
+documents on disk and how it keeps storage compact and safe when multiple tabs
+or processes share the same store.
 
-Before we dive into that, try this experiment. Modify the definition of the `repo` in `main.tsx` to look like this:
+## Sedimentrees: Commits and Fragments
+
+In `automerge-repo` V3, documents are stored and synchronized as
+[sedimentrees](https://github.com/inkandswitch/subduction/blob/main/design/sedimentree.md).
+Rather than rewriting an entire document snapshot on every edit or requiring
+sync servers to parse the full Automerge commit graph, a sedimentree represents
+a document's history as two kinds of content-addressed records:
+
+- **Loose commits:** individual changes (or small batches) written incrementally
+  as edits happen. Writing a change only appends a small record to storage.
+- **Fragments:** compacted chunks that cover a span of the commit graph between
+  a head commit and a set of boundary commits. As a document grows, clients
+  periodically compact older loose commits into fragments so loading and syncing
+  the document stays fast and space-efficient.
+
+Each record carries lightweight graph metadata (commit hashes, parents, and
+boundary checkpoints) alongside an opaque binary blob. Because sync servers only
+inspect this metadata, they can reconcile and relay documents without loading
+the Automerge document into memory — and even when the blobs are end-to-end
+encrypted.
+
+## Key Layout and Safe Concurrency
+
+Subduction persists sedimentree records in a pluggable key/value
+[`StorageAdapter`](/docs/reference/subduction/storage/) where keys are ASCII
+strings and values are opaque `Uint8Array` blobs.
+
+Multiple `Repo` instances (such as several browser tabs pointing at the same
+IndexedDB database, or multiple Node.js processes opening the same SQLite file)
+can safely share one storage backend:
+
+- **Versioned store layout:** a top-level `subduction/version` key points at the
+  active schema root (`subduction/v1/<nonce>/...`). If two processes initialize
+  an empty store concurrently, they race via `compareAndSwap` on the version key
+  so only one layout becomes authoritative.
+- **Per-document incarnations:** each document has an incarnation ID stored
+  under `<root>ids/<treeId>`, and its commits and fragments live under
+  `<root>trees/<treeId>/<incarnation>/...`.
+- **Merging concurrent creates:** when creating a document, Subduction attempts
+  a `compareAndSwap` on `ids/<treeId>` from `null` to a fresh incarnation ID. If
+  two processes create the same document ID at once, the loser adopts the
+  winner's incarnation and writes its commits there so both histories merge
+  cleanly.
+- **Fencing deletes against concurrent writes:** deleting a document atomically
+  swaps `ids/<treeId>` from the current incarnation back to `null` before
+  removing its records. Writers verify the incarnation ID after writing and
+  reject if it changed, preventing torn reads or acknowledged writes from
+  straddling a deletion.
+
+Note that sharing storage does not automatically push live UI updates between
+tabs — to sync live edits between browser tabs or workers, add a
+[`MessageChannelNetworkAdapter`](/docs/reference/subduction/networking/#messagechannel)
+(or connect both tabs to a sync server). Even without a live channel, edits
+written by different tabs to shared storage are merged automatically on reload.
+
+## The `StorageAdapter` Interface
+
+To support the layout and concurrency guarantees above, Subduction asks storage
+adapters for consistent prefix reads, atomic batches, and single-key
+compare-and-swap:
 
 ```typescript
-const repo = new Repo({
-  network: [], // This part means that we're not sending live changes anywhere
-  storage: new IndexedDBStorageAdapter(),
-});
-```
-
-Now if you open two tabs with the same URL you'll notice that the task list is not updated live between tabs. However, if you modify the todo list in both tabs and then refresh either tab the todo list will include the edits from the other tab.
-
-Clearly there is more going on here than just saving the current state of the document somewhere.
-
-## Under the hood
-
-Both tabs initialize a `Repo` pointing at an IndexedDB storage adapter, because the tabs are on the same domain this means they have access to the same storage.
-
-Let's mess around with this in the browser. First, clear your local IndexedDB for the `localhost` domain, then open `http://localhost:5173` (without a hash component). The browser will update to contain a hash component with the document ID in it. In this example the URL in the browser window is `http://localhost:5173/#automerge:3RFyJzsLsZ7MsbG98rcuZ4FqtGW7`, so the document URL is `automerge:3RFyJzsLsZ7MsbG98rcuZ4FqtGW7`.
-
-Open the browser tools and take a look at IndexedDB you'll see a database called `automerge` and within that an object store called `automerge`. For me, in Firefox, this looks like:
-
-![IndexedDB browser tools](indexeddb-screenshot.png)
-
-You can see that there is a key which looks roughly like our document URL (it doesn't have the `automerge:` prefix) and some kind of value. If we expand that we see:
-
-![IndexedDB detailed](indexeddb-screenshot-detailed.png)
-
-If you're not familiar with IndexedDB this might be a little confusing. IndexedDB is a sort of key/value store where the keys are arrays. So what we are seeing here is a binary array (the `binary: Object` part in the above screenshot) stored under the key `["3RFyJzsLsZ7MsbG98rcuZ4FqtGW7", "incremental", "0290cdc2dcebc1ecb3115c3635bf1cb0f857ce971d9aab1c44a0d3ab19a88cd8"]`.
-
-Okay, so creating a document (which is what happens when we load the page) stores a binary array under some key in the object database. This binary array is a single "incremental" change. An incremental change is not the entire history of the document but just some set of changes to the document. In this case it's the change that initializes the document with a `"counter"` field.
-
-Now, make some change to the task list and take another look at IndexedDB.
-
-![IndexedDB snapshot](indexeddb-screenshot-snapshot.png)
-
-Well, there's still one entry, but it's changed. The `[.., "incremental", ..]` key has been deleted and replaced with `[.., "snapshot", ..]`. What's happened here? Every time you make a change automerge-repo saves that change to your storage adapters. Occasionally automerge-repo will decide that it's time to "compact" the document, it will take every change that has been written to storage so far (in this case, every key beginning with `[<document URL>, .., ..]` and combine them into a single snapshot and then save it as this `[.., "snapshot", ..]` key.
-
-All well and good in one tab. Open a new tab with the same URL (including the hash) and click the count button a few times in both tabs. If you look at the IndexedDB browser tools (in either tab, it's shared between them) you'll see something like this:
-
-![IndexedDB many keys](indexeddb-screenshot-manykeys.png)
-
-You can see here that there are two snapshot files. This is because when each tab compacts incremental changes and then deletes the original incremental files, it only deletes the incremental changes it had previously loaded. This is what makes it safe to use concurrently, because it only deletes data which is incorporated into the compacted document. But the real magic comes with how this is loaded. If you load another tab with the same URL it will sum the counts from both the previous tabs. This works because when the repo starts up it loads all the changes it can find in storage and merges them, which it can do because Automerge is a CRDT.
-
-## The storage model
-
-The objective of the storage engine in automerge-repo is to be easy to implement over a wide range of backing stores (e.g. an S3 bucket, or a postgres database, or a local directory) and support compaction without requiring any concurrency control on the part of the implementor. Compaction is crucial to make the approach of storing every change that is made to a document feasible.
-
-The simplest model of storage is a key/value model. We could attempt to build storage on top of such a model by using the document ID as a key, appending new changes for a document to that key and occasionally compacting the document and rewriting the value at that key entirely. The problem with this is that it makes it complicated to use the storage engine from multiple processes. Imagine multiple processes are making changes to a document and writing them to the storage backend. If both of these processes decide to compact at the same time then the storage engine would need to have some kind of transaction to ensure that between the time a compacting process read from storage and then wrote to it no other process added new changes to storage. This is not hard for something like a postgres database, but it's very fiddly for simple mediums like a directory on the local filesystem.
-
-What we want to be able to do then is to know that if we are writing a compacted document to storage we will never overwrite data which contains changes we did not compact. Conveniently the set of changes in the document is uniquely identified by the heads of the document. This means that if we use the tuple `(document ID, <heads of document>)` as the key to the storage we know that even if we overwrite data another process has written it must contain the same changes as the data we are writing.
-
-Of course, we also want to remove the un-compacted data. A compacting process can't just delete everything because another process might have written new changes since it started compaction. Each process then needs to keep track of every change it has loaded from storage and then when compacting _only delete those changes_.
-
-The upshot of all this then is that our model for storage is not a key value store with document IDs as keys and byte arrays as values, but instead a slightly more complex model where the keys are arrays of the form `[<document ID>, <chunk type>, <chunk identifier>]` where chunk type is either `"snapshot"` or "`incremental"` and the chunk ID is either the heads of the document at compaction time or the hash of the change bytes respectively. The storage backend then must implement range queries so the storage system can do things like "load all the chunks for document ID x".
-
-In typescript that looks like this:
-
-```typescript
-export type StorageKey = string[];
-
-export abstract class StorageAdapter {
-  abstract load(key: StorageKey): Promise<Uint8Array | undefined>;
-  abstract save(key: StorageKey, data: Uint8Array): Promise<void>;
-  abstract remove(key: StorageKey): Promise<void>;
-  abstract loadRange(
-    keyPrefix: StorageKey,
-  ): Promise<{ key: StorageKey; data: Uint8Array }[]>;
-  abstract removeRange(keyPrefix: StorageKey): Promise<void>;
+export interface StorageAdapter {
+  loadMany(keys: readonly string[]): Promise<(Uint8Array | undefined)[]>
+  loadPrefix(prefix: string): Promise<[key: string, data: Uint8Array][]>
+  list(prefix: string): Promise<string[]>
+  compareAndSwap(
+    key: string,
+    expected: Uint8Array | null,
+    replacement: Uint8Array | null
+  ): Promise<boolean>
+  saveBatch(entries: readonly [key: string, data: Uint8Array][]): Promise<void>
+  removeBatch(keys: readonly string[]): Promise<void>
+  removeRange(prefix: string): Promise<void>
 }
 ```
+
+See [Subduction: Storage](/docs/reference/subduction/storage/) for the built-in
+IndexedDB, SQLite, and in-memory adapters and full contract notes.

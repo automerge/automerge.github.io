@@ -50,3 +50,19 @@ The downsides of compacting the history of a document include not being able to 
 ## Synchronization
 
 When two or more devices make changes to a document, and then decide to exchange those changes to come to a consistent state, we call that _synchronization_. Synchronization can, in the most simple implementation, consist of sending the full list of changes in the history to all connected devices. To improve performance, devices may negotiate which changes are missing on either end and exchange only those changes which are missing, rather than the entire change history.
+
+## Sedimentree
+
+A data structure that represents a CRDT's commit graph as loose commits and compacted _fragments_ with content-opaque blobs. Sedimentrees allow sync servers to reconcile and store documents efficiently without needing to parse or decrypt document contents.
+
+## Subduction
+
+The default sync and storage protocol (and `automerge-repo` backend) built on sedimentrees, providing authenticated peer sync, pluggable storage and network adapters, reactive sync policies, and ephemeral messaging.
+
+## Backend
+
+In `automerge-repo`, a _backend_ (`SedimentreeBackend`) is the pluggable layer responsible for persisting and synchronizing sedimentrees on behalf of a `Repo` — such as `SubductionBackend` for real storage/networking or `MemoryBackend` for in-memory tests.
+
+## Presence
+
+Short-lived session state (such as cursor positions or online indicators) shared over ephemeral messages rather than persisted in a document's history. See [Ephemeral Data & Presence](/docs/reference/repositories/ephemeral/).

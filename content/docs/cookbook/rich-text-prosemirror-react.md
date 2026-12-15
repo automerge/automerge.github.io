@@ -3,6 +3,12 @@ title: Prosemirror + React + Automerge
 template: docs
 ---
 
+<div class="caution">
+
+This documentation is currently outdated for Automerge Repo 3. Updated documentation will be following soon.
+
+</div>
+
 Automerge supports rich text editing on top of [ProseMirror](https://prosemirror.net/). This guide will show you how to set up a simple collaborative rich text editor in React using Automerge and ProseMirror.
 
 All the code here can be found at https://github.com/automerge/automerge-prosemirror/tree/main/examples/react

@@ -81,7 +81,7 @@ const migrateV1toV2 = new Uint8Array([133, 111, 74, 131, ...])
 
 let doc = getDocumentFromNetwork()
 if (doc.version === 1) {
-  [doc] = Automerge.applyChange(doc, [migrateV1toV2])
+  [doc] = Automerge.applyChanges(doc, [migrateV1toV2])
 }
 ```
 

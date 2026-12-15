@@ -3,77 +3,157 @@ title: DocHandles
 template: docs
 ---
 
-Once you have a `Repo` with a `NetworkAdapter` and a `StorageAdapter` you can get down to the business of creating and working with [`DocHandle`](https://automerge.org/automerge-repo/classes/_automerge_automerge-repo.DocHandle.html)s.
+Once you have a `Repo` configured with a backend, you work with documents
+through `DocHandle`s.
 
-It's useful to understand a little about why we need a `DocHandle`. `@automerge/automerge` documents are fairly inert data structures. You can create a document, you can mutate it, you can generate sync messages to send elsewhere and you can receive sync messages from elsewhere. None of this is very "live" though. Because the document has no concept of a network, or of storage, you can't say "every time I change a document, tell everyone else about it and save the change to storage". This "live document" is what a `DocHandle` is. A `DocHandle` is a wrapper around a document managed by a `Repo`. It provides the following kinds of "liveness":
+It's useful to understand why we need a `DocHandle`. `@automerge/automerge`
+documents are inert data structures: you can create a document, mutate it, and
+exchange sync messages, but the document itself has no concept of storage or a
+network. A `DocHandle` is the "live document" wrapper managed by a `Repo`:
 
-- Whenever you change the document using [`DocHandle.change`](https://automerge.org/automerge-repo/classes/_automerge_automerge-repo.DocHandle.html#change) or [`DocHandle.changeAt`](https://automerge.org/automerge-repo/classes/_automerge_automerge-repo.DocHandle.html#changeat) the changes will be saved to the attached `StorageAdapter` and sent to any connected `NetworkAdapter`s
-- Whenever a change is received from a connected peer the `DocHandle` will fire a "change" event
-- There is a concept of an ephemeral message, which you can send using `DocHandle.broadcast`. Whenever a `DocHandle` receives an ephemeral message it will fire a `"ephemeral-message"` event
-- You can wait for a `DocHandle` to be loaded, or to be retrieved from another peer
-- `DocHandle`s have a `URL`, which can be used to uniquely refer to the document it wraps when requesting it from another peer
+- Whenever you edit the document with `handle.change()` or `handle.changeAt()`,
+  the change is persisted and synced through the repo's backend.
+- Whenever a local edit or remote peer change is applied, the `DocHandle` emits
+  a `"change"` event.
+- Backends can extend handles with additional capabilities (for example,
+  `SubductionBackend` adds `handle.broadcast()` and `"ephemeral-message"` for
+  [ephemeral data](/docs/reference/repositories/ephemeral/)).
+- Every `DocHandle` has a `url` that uniquely identifies the document across
+  peers.
 
-`DocHandle`s are very useful, how do you obtain one?
+In V3, any `DocHandle` handed to you by `Repo` is already loaded and ready to
+use.
 
 ## Creating a `DocHandle`
 
-This is the easy one, just call [`Repo.create`](https://automerge.org/automerge-repo/classes/_automerge_automerge-repo.Repo.html#create). This creates a new document, stores it, and then enqueues messages to all connected peers informing them of the new document.
+Call `await repo.create(initialValue?)` to create a new document. The returned
+promise resolves with the `DocHandle` once the initial document has been stored
+locally:
 
-## Waiting for a `DocHandle`
+```typescript
+const handle = await repo.create({ count: 0 })
+console.log(handle.url) // "automerge:..."
+```
 
-Typically you are _not_ creating a new document, but working with an existing one. Maybe the document URL was stored in `localStorage`, maybe the URL was in the hash fragment of the browser, etc. In this case you use [`Repo.find`](https://automerge.org/automerge-repo/classes/_automerge_automerge-repo.Repo.html#find) to lookup the document. This means the `DocHandle` can be in several different states, to understand this we'll first look at the states in detail, then some convenience methods `DocHandle` exposes for waiting for different states.
+## Loading an Existing Document
 
-### `DocHandle` states
+Typically you are not creating a new document, but opening an existing one from
+a URL (from `localStorage`, the browser URL hash, or a link from another user).
+`Repo` offers two ways to load a document: `repo.query()` and `repo.find()`.
 
-`Repo.find` will do two things simultaneously:
+### Observing with `repo.query()` (recommended for apps)
 
-- Look in the attached `StorageAdapter` to see if we have any data for the document
-- Send a request to any connected peers to ask if they have the document
+`repo.query(id)` returns a `DocumentQuery` synchronously and begins loading the
+document from local storage or connected peers:
 
-These actions are asynchronous, as they complete the state of the document changes. This state is represented most explicitly in the [`HandleState`](https://automerge.org/automerge-repo/enums/_automerge_automerge_repo.HandleState.html) enum, which has the following states:
+```typescript
+const query = repo.query<{ count: number }>(url)
 
-- `IDLE` - This is really just a start state, every dochandle immediately transitions to another state
-- `AWAITING_NETWORK` - in this state we are waiting for the `NetworkAdapter`s to be ready to process messages. This typically occurs at application startup. Most `NetworkAdapter`s have an asynchronous startup period. The `Repo` waits until every `NetworkAdapter` has emitted a `ready` event before beginning to request documents
-- `LOADING` - we are waiting for storage to finish trying to load this document
-- `REQUESTING` - we are waiting to hear back from other peers about this document
-- `READY` - The document is available, either we created it, found it in storage, or someone sent it to us
-- `DELETED` - The document was removed from the repo
-- `UNAVAILABLE` - We don't have the document in storage and none of our peers have the document either
+const unsubscribe = query.subscribe(state => {
+  switch (state.status) {
+    case "loading":
+      showSpinner()
+      break
+    case "ready":
+      render(state.handle.doc())
+      break
+    case "unavailable":
+      showNotFound()
+      break
+    case "failed":
+      console.error(state.error)
+      break
+  }
+})
+```
 
-The transitions between these states look like this:
+Unlike `repo.find()`, a `DocumentQuery` keeps observing if the document is
+initially `unavailable` (for example, while offline) and transitions to `ready`
+if a peer later connects with the document.
 
-{{# Note — I tried to add Mermaid support to the build system, but it was a rabbit hole, so for now here's the original markup for reference, followed by a pre-compiled SVG. Sorry!
-stateDiagram-V2
-    direction LR
-    [*] --> LOADING: Repo.find
-    [*] --> READY: Repo.create
-    LOADING --> AWAITING_NETWORK
-    AWAITING_NETWORK --> REQUESTING: network ready
-    AWAITING_NETWORK --> DELETED
-    LOADING --> READY: found in storage
-    LOADING --> REQUESTING: not found in storage
-    LOADING --> UNAVAILABLE: no peers had the doc
-    LOADING --> DELETED
-    UNAVAILABLE --> READY: Received sync for this doc
-    UNAVAILABLE --> DELETED
-    REQUESTING --> READY: Received sync for this doc
-    READY --> DELETED
-}}
-![](states.svg)
+`query.subscribe(fn)` invokes `fn` immediately with the current `QueryState`,
+and again on every status transition, returning an unsubscribe function. You can
+also read the current state synchronously with `query.state()`.
 
-Note that every state can transition to `DELETED`, either via `DocHandle.delete` or `Repo.delete`.
+| Status | Meaning |
+| --- | --- |
+| `loading` | Still checking storage and connected peers. |
+| `ready` | `state.handle` is loaded and usable. Subscribe to handle events for subsequent document updates. |
+| `unavailable` | Not found in storage or on connected peers. May still transition to `ready` if a peer connects later. |
+| `deleted` | Deleted locally. Final. |
+| `unloaded` | Reserved for explicitly unloading a document. |
+| `failed` | Backend error or shutdown (`state.error`). Final for this query; a later `query()` / `find()` starts fresh. |
 
-One other point to note is that a `DocHandle` can be unavailable because we didn't have it in storage and no peers responded to our request for it, but then another peer comes online and sends us sync messages for the document and so it transitions to `READY`.
+### One-shot lookup with `repo.find()`
 
-You can check what state a handle is in using [`DocHandle.inState`](https://automerge.org/automerge-repo/classes/_automerge_automerge-repo.DocHandle.html#instate).
+For scripts or one-shot code that cannot proceed if the document is missing, use
+`repo.find(id, { signal }?)`. It resolves on `ready` and rejects on any other
+state (or if aborted via `AbortSignal`):
 
-### Waiting for a handle to be ready
+```typescript
+const controller = new AbortController()
+const handle = await repo.find<{ count: number }>(url, {
+  signal: controller.signal,
+})
+```
 
-If all we care about is whether the document is ready then we can use a few different methods.
+## Reading and Editing
 
-- `DocHandle.isReady()` is a synchronous method which will return `true` if the document is ready
-- `DocHandle.whenReady()` is an asynchronous method that will return when the handle is ready
-- `DocHandle.doc()` is an asynchronous method which will return the value of the document when it is ready
-- `DocHandle.docSync()` is a synchronous method which returns the value of the document if it is ready. This method _will throw if the handle is not ready_. Therefore you should guard calls to `docSync` with calls to `isReady`
+- **`handle.doc()`**: synchronously returns the current document value. It is
+  typed as `Doc<T> | undefined` because a handle may be a
+  [sub-handle](/docs/reference/repositories/sub-handles/) pointing to a subtree
+  that doesn't exist yet. On a root handle, `handle.fullDoc()` always returns
+  the root `Doc<T>`.
+- **`await handle.change(fn, options?)`**: applies `fn` immediately (updating
+  `handle.doc()` and emitting `"change"` synchronously) and returns a `Promise`
+  that resolves once the edit is stored locally.
+  - If persisting a change fails, `change()` rejects and does not retry. The
+    document then rejects further local edits (incoming changes from peers still
+    apply), and `repo.flush()` also rejects.
+- **`await handle.changeAt(heads, fn, options?)`**: edits the document as if it
+  were at `heads`, resolving with the new heads once stored.
+- **History, views, and merging:** `heads()`, `hasHeads(heads)`, `history()`,
+  `diff()`, `view(heads)`, `merge(otherHandle)`, and `getSyncInfo(peerId)`.
+- **Sub-handles:** `handle.sub(...path)` returns a `DocHandle` scoped to a path
+  or text range inside the document (see
+  [Sub-handles](/docs/reference/repositories/sub-handles/)).
 
-Once the document is ready the value of the document (either `DocHandle.doc()` or `DocHandle.docSync()`) will be `undefined` if the document was unavailable, but otherwise will be an automerge document.
+## Events
+
+```typescript
+const onChange = ({ doc, patches, patchInfo }) => {
+  console.log("changed via", patchInfo.source, doc)
+}
+handle.on("change", onChange)
+handle.off("change", onChange)
+```
+
+- `change` `{ handle, doc, patches, patchInfo, scopeReplaced }`: fired on local
+  and remote edits. `patchInfo.source` identifies the operation (`"change"`,
+  `"changeAt"`, `"merge"`, or `"loadIncremental"`). On a sub-handle, `doc` and
+  `patches` are scoped to its path and `scopeReplaced` is `true` if the entire
+  subtree was replaced or removed.
+- `heads-changed` `{ handle, doc }`: fired whenever the document's heads change.
+- `delete` `{ handle }`: fired when the document is deleted locally.
+- `remote-heads` `{ peerId, heads, timestamp }`: fired when a peer reports its
+  heads for this document.
+
+## Handle Extensions & Custom Document Types
+
+Backends can add their own methods and events to every `DocHandle` created by a
+`Repo` (for example, `SubductionBackend` adds `handle.broadcast()` and
+`"ephemeral-message"`). Handles returned by `repo.create()`, `repo.query()`, and
+`repo.find()` are typed automatically; when you need to name the handle type
+explicitly in TypeScript, use `HandleOf`:
+
+```typescript
+import type { HandleOf } from "@automerge/automerge-repo"
+
+type AppHandle<T> = HandleOf<typeof repo, T>
+```
+
+By default, `Repo` creates and opens Automerge documents, but you can also sync
+custom CRDTs or data structures that implement the `DocType` contract
+(`defineDocType`) by passing `{ docType }` to `repo.create()`, `repo.query()`,
+and `repo.find()`, and narrowing handles in `"document"` listeners with
+`isHandleOf(handle, myDocType)`.
