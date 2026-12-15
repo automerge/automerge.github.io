@@ -6,4 +6,7 @@ We'll switch to using a short version of the title as the slug.
 /blog/2024/08/23/wasm-packaging/     /blog/automerge-anywhere/
 /blog/2025/05/13/automerge-repo-2/   /blog/automerge-repo-2/
 /docs/how-it-works/backend/          /docs/reference/under-the-hood/storage/
-/docs/how-it-works/sync/             /docs/reference/repositories/networking/
+/docs/how-it-works/sync/                  /docs/reference/subduction/networking/
+/docs/reference/repositories/storage/     /docs/reference/subduction/storage/
+/docs/reference/repositories/networking/  /docs/reference/subduction/networking/
+/docs/reference/repositories/refs/        /docs/reference/repositories/sub-handles/

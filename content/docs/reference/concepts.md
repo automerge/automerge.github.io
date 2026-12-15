@@ -11,31 +11,33 @@ This documentation is mostly focused on the JavaScript implementation of Automer
 
 ## Core concepts
 
-Using Automerge means storing your data in Automerge [documents](#documents). Documents have [URL](#document-urls)s which you can use to share or request documents with/from other peers using a [repository](#repositories). Repositories give you [`DocHandle`](#dochandles)s which you use to make changes to the document and listen for changes from other peers.
+Using Automerge means storing your data in Automerge [documents](#documents). Documents have [URLs](#document-urls) which you can use to share or request documents with/from other peers using a [repository](#repositories). Repositories give you [`DocHandle`s](#dochandles) which you use to make changes to a document and listen for changes from other peers.
 
-Automerge as used in JavaScript applications is actually a composition of two libraries. [`automerge-repo`](https://www.npmjs.com/package/@automerge/automerge-repo) which provides the networking and storage plumbing, and [`automerge`](https://www.npmjs.com/package/@automerge/automerge) which provides the CRDT implementation, a transport agnostic [sync protocol](#sync-protocol), and a compressed [storage format](#storage-format) which `automerge-repo` uses to implement various networking and storage plugins.
+Automerge as used in JavaScript applications is built from three cooperating layers:
+
+- [`@automerge/automerge`](https://www.npmjs.com/package/@automerge/automerge) provides the CRDT data structures, change history, and compact binary [storage format](#storage-format).
+- [`@automerge/automerge-repo`](https://www.npmjs.com/package/@automerge/automerge-repo) manages live documents (`DocHandle`s), loading queries, and framework bindings on top of a pluggable backend.
+- A backend — typically [Subduction](/docs/reference/subduction/) (`@automerge/automerge-repo-subduction`) — provides local persistence and authenticated peer-to-peer / client-server [synchronization](#sync-protocol).
 
 ### Documents
 
-A document is the "unit of change" in Automerge. It's like a combination of a JSON object and a git repository. What does that mean?
+A document is the "unit of change" in Automerge. It's like a combination of a JSON object and a Git repository.
 
 Like a JSON object, an Automerge document is a map from strings to values, where the values can be maps, arrays, or simple types like strings or numbers. See the [data model](/docs/reference/documents/) section for more details.
 
-Like a git repository, an Automerge document has a history made up of commits. Every time you make a change to a document you are adding to the history of the document. The combination of this history and some rules about how to handle conflicts means that any two Automerge documents can always be merged. See [merging](/docs/reference/under-the-hood/merge-rules) for the gory details.
+Like a Git repository, an Automerge document has a history made up of commits. Every time you make a change to a document you add to its history. The combination of this history and deterministic conflict resolution rules means that any two Automerge documents can always be merged. See [merging](/docs/reference/under-the-hood/merge-rules/) for the details.
 
 ### Repositories
 
-A repository manages connections to remote peers and access to some kind of local storage. Typically you create a repository at application startup and then inject it into the parts of your application which need it. The repository gives out `DocHandle`s, which allow you to access the current state of a document and make changes to it without thinking about how to store those changes, transmit them to others, or fetch changes from others.
-
-Networking and storage for a repository are pluggable. There are various ready-made network transports and storage implementations but it is also easy to build your own.
+A [repository](/docs/reference/repositories/) manages a collection of live documents backed by a pluggable `SedimentreeBackend` (most commonly [`SubductionBackend`](/docs/reference/subduction/)). Typically you create a repository at application startup and pass it to the parts of your application that need it (for example via [Framework Bindings](/docs/reference/repositories/framework-bindings/)). The repository gives out `DocHandle`s so your app can read and update documents without worrying about how changes are stored or synced.
 
 ### DocHandles
 
-A `DocHandle` is an object returned from the various methods on a repository which create or request a document. The `DocHandle` has methods on it to access the underlying Automerge document and to create new changes which are stored locally and transmitted to connected peers.
+A [`DocHandle`](/docs/reference/repositories/dochandles/) is returned by a repository when you create (`repo.create()`) or load (`repo.query()` / `repo.find()`) a document. Handles returned by a `Repo` are always ready to use: you can read the current document synchronously with `handle.doc()`, make asynchronous durable edits with `await handle.change(...)`, and subscribe to `"change"` events. Backends can also attach extra methods and events to handles (such as [ephemeral messaging](/docs/reference/repositories/ephemeral/) on `SubductionBackend`), and `Repo` can sync custom document types beyond Automerge via `defineDocType`.
 
-### Document Refs
+### Sub-handles
 
-A `Ref` is an object referencing a specific subsection of a document. It can be obtained from a `DocHandle` or looked up through its URL from a Repository. The ref has methods to read and update the current value of the referenced subsection in its parent document.
+A [sub-handle](/docs/reference/repositories/sub-handles/) (`handle.sub(...)`) is a `DocHandle` scoped to a specific path or text range inside a parent document. Sub-handles have their own shareable URLs and support reading, updating, removing, and subscribing to changes for just that subsection.
 
 ### Document URLs
 
@@ -45,12 +47,12 @@ Documents in a repository have a URL. An Automerge URL looks like this:
 automerge:2akvofn6L1o4RMUEMQi7qzwRjKWZ
 ```
 
-That is, a string of the form `automerge:<base58>`. This URL can be passed to a repository which will use it to check if the document is in any local storage or available from any connected peers.
+That is, a string of the form `<scheme>:<base58>` (with `automerge:` as the default scheme; custom document types can define their own schemes). In Repo V3, newly minted document IDs are 32 bytes, while existing 16-byte V2 IDs and URLs remain accepted and keep their URLs. Pass a URL to `repo.query()` or `repo.find()` to load the document from local storage or connected peers.
 
 ### Sync Protocol
 
-Repositories communicate with each other using an efficient sync protocol which is implemented in `automerge`. This protocol is transport agnostic and works on a per-document basis, a lot of the work `automerge-repo` does is handling running this sync protocol for multiple documents over different kinds of network.
+Core `@automerge/automerge` includes a transport-agnostic per-document sync protocol for direct use. In `automerge-repo` V3, repositories instead synchronize documents as **sedimentrees** over [Subduction](/docs/reference/subduction/). Because sedimentrees split a document's commit graph into compact, content-opaque chunks, sync servers can relay and reconcile documents with very little CPU/memory overhead — and without needing to read or decrypt document contents.
 
 ### Storage Format
 
-`automerge` implements a compact binary storage format which makes it feasible to store all the editing history of a document (for example, storing every keystroke in a large text document). `automerge-repo` implements the common logic of figuring out when to compress documents and doing so in a way which is safe for concurrent reads and writes.
+`@automerge/automerge` provides a compact binary encoding for document changes and history. On top of that, `automerge-repo` and Subduction store documents as sedimentree commits and compacted fragments in a pluggable key/value [`StorageAdapter`](/docs/reference/subduction/storage/) (such as IndexedDB in the browser or SQLite in Node.js) with compare-and-swap coordination for safe concurrent access. See [Under the hood: Storage](/docs/reference/under-the-hood/storage/) for how this works.

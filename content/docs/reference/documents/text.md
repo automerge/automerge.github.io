@@ -49,7 +49,7 @@ const handle: DocHandle<{text: string}> = ... // somehow get a DocHandle
 
 const input = document.getElementById("input")!
 
-input.value = handle.docSync()!.text!
+input.value = handle.doc().text
 
 // On every keystroke use `updateText` to update the value of the text field
 input.oninput = (e) => {
@@ -64,7 +64,7 @@ input.oninput = (e) => {
 // Any time the document changes, update the value of the text field
 handle.on("change", () => {
     // @ts-ignore
-    input.value = handle.docSync()!.text!
+    input.value = handle.doc().text
 })
 ```
 

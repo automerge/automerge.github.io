@@ -3,6 +3,12 @@ title: Prosemirror + VanillaJS + Automerge
 template: docs
 ---
 
+<div class="caution">
+
+This documentation is currently outdated for Automerge Repo 3. Updated documentation will be following soon.
+
+</div>
+
 Automerge supports rich text using [ProseMirror](https://prosemirror.net/). This guide will show you how to set up a simple collaborative rich text editor in a vanilla JS app; where "vanilla" means plain JavaScript without any frameworks or libraries.
 
 Because Automerge uses WebAssembly, [library initialization](/docs/reference/library-initialization/) can be tricky in some
