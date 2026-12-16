@@ -4,7 +4,7 @@
 
 - [Setup](/docs/tutorial/setup/)
 - [Core Concepts](/docs/tutorial/concepts/)
-- [Local Storage & Sync](/docs/tutorial/local-sync/)
+- [Local Storage](/docs/tutorial/local-sync/)
 - [Load documents by URL](/docs/tutorial/load-by-url/)
 - [React Integration](/docs/tutorial/react/)
 - [Network Sync](/docs/tutorial/network-sync/)
