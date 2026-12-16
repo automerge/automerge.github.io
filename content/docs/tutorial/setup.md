@@ -3,12 +3,12 @@ title: Setup
 template: docs
 ---
 
-*All the code here can be found at the [automerge-repo-quickstart](https://github.com/automerge/automerge-repo-quickstart) repo.*
+*All the code here can be found on the [`tutorial`](https://github.com/automerge/automerge-repo-quickstart/tree/tutorial) branch of the [automerge-repo-quickstart](https://github.com/automerge/automerge-repo-quickstart) repo.*
 
 To get started:
 
 - clone the tutorial project from [automerge-repo-quickstart](https://github.com/automerge/automerge-repo-quickstart)
-- switch to the `without-automerge` branch
+- check out the `tutorial/00-start` tag
 - in the `automerge-repo-quickstart` directory, install the project dependencies
 - start the local Vite development server
 
@@ -16,10 +16,10 @@ To get started:
 $ git clone https://github.com/automerge/automerge-repo-quickstart
 # Cloning into 'automerge-repo-quickstart'...
 $ cd automerge-repo-quickstart
-$ git checkout without-automerge
-$ npm install
+$ git checkout tutorial/00-start
+$ pnpm i
 # ...installing dependencies...
-$ npm run dev
+$ pnpm dev
 ```
 
 Visit [localhost:5173/](http://localhost:5173/) to see the app in its "starter" state, as a basic React app not yet using Automerge: the task list can be edited, but changes are not synced between users, and all local changes are lost when the page is closed or reloaded.
@@ -30,10 +30,10 @@ Let's fix all that with Automerge!
 
 In the exercises that follow, you'll modify the source code to:
 
-1. Configure a Repository to store & sync document changes locally
+1. Configure a Repository to store document changes locally
 1. Create/retrieve a task list Document by its Document URL
 1. Use the Automerge React client to update the Doc's data on user input
-1. Update the Repo to also sync changes over the network (when available)
+1. Update the Repo to sync changes over the network
 1. Create and manage a persistent user account document
 1. Store and retrieve document references
 1. Build a task list document listing interface
