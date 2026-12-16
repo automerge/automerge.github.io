@@ -12,15 +12,7 @@ Building apps with Automerge requires familiarity with two key concepts: **Docum
 
 Automerge is built in Rust, but stack-agnostic and useful for building apps on any platform, with client libraries for many popular languages/frameworks.
 
-<a href="https://www.youtube.com/watch?v=Mr0a5KyD6BU" title='Watch "New algorithms for collaborative text editing" by Martin Kleppmann (Strange Loop 2023) on YouTube'>
-
-<Figure
-  src={amg-arch-KleppmannStrangeLoop2023.webp}
-  alt="Diagram of Automerge project components, including automerge and automerge-repo"
-  caption='Automerge system diagram from  "New algorithms for collaborative text editing" by Martin Kleppmann (Strange Loop 2023)'
-/>
-
-</a>
+{{ figure narrow ![Diagram of Automerge project components, including automerge and automerge-repo](/docs/tutorial/amg-arch-KleppmannStrangeLoop2023.webp) Automerge system diagram from ["New algorithms for collaborative text editing"](https://www.youtube.com/watch?v=Mr0a5KyD6BU) by Martin Kleppmann (Strange Loop 2023) }}
 
 The foundational `Document` data structure & related algorithms are defined in the [`@automerge/automerge`](https://github.com/automerge/automerge) core library, which is used under the hood by the [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo) library, which exposes the practical conveniences for managing documents via a `Repo`.
 
@@ -32,17 +24,17 @@ A [`Repo`](/docs/reference/repositories/) keeps track of all the documents you l
 - send & receive changes to/from others, and
 - merge multiple changes as needed.
 
-Each Repo needs to know:
+Each Repo needs a backend, which stores and syncs its documents. We'll use the Subduction backend, which needs to know:
 
-- Where its documents should be saved, specified via a [`StorageAdapter`](/docs/reference/repositories/storage/)
-- How/Where to send, retrieve, and synchronize doc updates, specified via zero or more [`NetworkAdapter`](/docs/reference/repositories/networking/)s
+- Where its documents should be saved, specified via a [`StorageAdapter`](/docs/reference/subduction/storage/)
+- How/Where to send, retrieve, and synchronize doc updates, specified via zero or more [`NetworkAdapter`](/docs/reference/subduction/networking/)s
 
-The `Repo` constructor, which comes from [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo), lets you create & configure a Repository, specifying the `StorageAdapter` and `NetworkAdapter`(s) you need.
+The `Repo` constructor, which comes from [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo), lets you create & configure a Repository, specifying the backend you need.
 
-Adapters can be imported from their respective `@automerge/automerge-repo-storage-*` and `@automerge/automerge-repo-network-*` packages.
+The backend and its adapters can be imported from the `@automerge/automerge-repo-subduction*` packages.
 
 For convenience, we're going to use the `@automerge/react` package to simplify our imports, but all that package does is re-export the most common dependencies that a React web application might want.
 
 #### Roll your own adapter
 
-If none of the pre-built adapters fit your needs, you can create [custom adapter(s)](/docs/reference/repositories/storage/#roll-your-own) as needed.
+If none of the pre-built adapters fit your needs, you can create custom [storage](/docs/reference/subduction/storage/#custom-storage-adapters) or [network](/docs/reference/subduction/networking/#custom-network-adapters) adapters as needed.

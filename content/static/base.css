@@ -179,6 +179,31 @@ figure {
   margin: 0 0 1rem;
 }
 
+figcaption {
+  margin-top: .5rem;
+  font-size: .85em;
+  color: var(--smoke);
+  color: light-dark(var(--smoke), var(--silver));
+  text-align: center;
+}
+
+figcaption p {
+  margin: 0;
+}
+
+/* {{figure narrow ![](src.ext)}} — on wide screens, shrink large media and center it */
+figure.narrow {
+  padding-block: .6rem;
+}
+
+@media (width > 800px) {
+  figure.narrow :is(img, video) {
+    display: block;
+    max-width: 70%;
+    margin-inline: auto;
+  }
+}
+
 /* LISTS */
 
 ul, ol {
