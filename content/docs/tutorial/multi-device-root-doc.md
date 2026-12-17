@@ -7,8 +7,8 @@ template: docs
 
 We have a root document that contains all our task lists, but right now it's only accessible in the browser where we created it. It would be very useful to be able to share this root document between our devices. To achieve this we'll need to share our root document ID. First, let's add a method to update the root document ID in `src/rootDoc.ts`:
 
-```typescript title="src/rootDoc.ts"
-import { AutomergeUrl, Repo } from "@automerge/react";
+```ts title="src/rootDoc.ts"
+import type { AutomergeUrl, Repo } from "@automerge/react";
 
 const ROOT_DOC_URL_KEY = "root-doc-url";
 
@@ -22,15 +22,15 @@ export const setRootDocUrl = (url: AutomergeUrl): void => {
 };
 // highlight-end
 
-export const getOrCreateRoot = (repo: Repo): AutomergeUrl => {
+export const getOrCreateRoot = async (repo: Repo): Promise<AutomergeUrl> => {
   // Check if we already have a root document
-  const existingId = localStorage.getItem(ROOT_DOC_URL_KEY);
-  if (existingId) {
-    return existingId as AutomergeUrl;
+  const existingUrl = localStorage.getItem(ROOT_DOC_URL_KEY);
+  if (existingUrl) {
+    return existingUrl as AutomergeUrl;
   }
 
-  // Otherwise create one and (synchronously) store it
-  const root = repo.create<RootDocument>({ taskLists: [] });
+  // Otherwise create one and store its URL
+  const root = await repo.create<RootDocument>({ taskLists: [] });
   localStorage.setItem(ROOT_DOC_URL_KEY, root.url);
   return root.url;
 };
@@ -40,17 +40,12 @@ Now, let's add a component to handle the export and import of the root document 
 
 Create a new file `src/components/SyncControls.tsx`:
 
-
-```tsx
+```tsx title="src/components/SyncControls.tsx"
 import { useState } from "react";
 import { type AutomergeUrl, isValidAutomergeUrl } from "@automerge/react";
 import { setRootDocUrl } from "../rootDoc";
 
-interface SyncControlsProps {
-  docUrl: AutomergeUrl;
-}
-
-export const SyncControls: React.FC<SyncControlsProps> = ({ docUrl }) => {
+export function SyncControls({ docUrl }: { docUrl: AutomergeUrl }) {
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [importUrl, setImportUrl] = useState("");
   const [error, setError] = useState("");
@@ -107,29 +102,31 @@ export const SyncControls: React.FC<SyncControlsProps> = ({ docUrl }) => {
       )}
     </div>
   );
-};
+}
 ```
 
 Now let's add it to our footer in `src/components/App.tsx`:
 
-```tsx
+```tsx title="src/components/App.tsx"
 // ..
 import { useHash } from "react-use";
 // highlight-next-line
 import { SyncControls } from "./SyncControls";
 // ..
 
-<footer>
-  // highlight-next-line
-  <SyncControls docUrl={docUrl} />
-  <p className="footer-copy">
-    Powered by Automerge + Vite + React + TypeScript
-  </p>
-</footer>
+      <footer>
+        // highlight-next-line
+        <SyncControls docUrl={docUrl} />
+        <p className="footer-copy">
+          Powered by Automerge + Vite + React + TypeScript
+        </p>
+      </footer>
 ```
 
 This component provides buttons to export the current root document ID to the clipboard and to import a new root document ID. When the user clicks "Copy account token", the current document URL is copied to the clipboard. When they click "Import account token", a dialog appears where they can paste a new root document ID. When the root document is pasted we update the stored root document ID and reload the page to reflect the changes.
 
 ### Checking it works
 
-Open the application and create a few task lists, then click the "Copy account token" button. This will copy the root document ID to your clipboard. Now, open a new browser, or an incognito window, and paste the copied URL into the address bar. You should see the same task lists and items you created earlier.
+Open the application and create a few task lists, then click the "Copy account token" button. This will copy the root document ID to your clipboard. Now, open a new browser, or an incognito window, click "Import account token" and paste the copied token. You should see the same task lists and items you created earlier.
+
+*See the [code for this step](https://github.com/automerge/automerge-repo-quickstart/compare/tutorial/06-persist-root-doc...tutorial/07-multi-device-root-doc).*
