@@ -11,9 +11,12 @@ To achieve this kind of usage we're going to store the root document ID in the b
 
 Create the root document management functions:
 
-```ts file="src/rootDoc.ts"
+```ts title="src/rootDoc.ts"
+// highlight-red-start
+import { type AutomergeUrl } from "@automerge/react";
+// highlight-red-end
 // highlight-start
-import { AutomergeUrl, Repo } from "@automerge/react";
+import type { AutomergeUrl, Repo } from "@automerge/react";
 
 const ROOT_DOC_URL_KEY = "root-doc-url";
 // highlight-end
@@ -23,15 +26,15 @@ export type RootDocument = {
 };
 
 // highlight-start
-export const getOrCreateRoot = (repo: Repo): AutomergeUrl => {
+export const getOrCreateRoot = async (repo: Repo): Promise<AutomergeUrl> => {
   // Check if we already have a root document
   const existingUrl = localStorage.getItem(ROOT_DOC_URL_KEY);
   if (existingUrl) {
     return existingUrl as AutomergeUrl;
   }
 
-  // Otherwise create one and (synchronously) store it
-  const root = repo.create<RootDocument>({ taskLists: [] });
+  // Otherwise create one and store its URL
+  const root = await repo.create<RootDocument>({ taskLists: [] });
   localStorage.setItem(ROOT_DOC_URL_KEY, root.url);
   return root.url;
 };
@@ -43,85 +46,64 @@ This code:
 1. Uses `localStorage` to persist the root document ID
 2. Provides a function to get/create the root document
 
-
-
 ## Using the Root Document
 
 Let's update our main app to use the root document.
 
 Update `src/main.tsx` to initialize the root document:
 
-```tsx
-import React, { Suspense } from "react";
+```tsx title="src/main.tsx"
+import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./components/App.tsx";
 import "./index.css";
 
-import {
-  Repo,
-  BroadcastChannelNetworkAdapter,
-  WebSocketClientAdapter,
-  IndexedDBStorageAdapter,
-  RepoContext,
-  DocHandle,
-} from "@automerge/react";
+// highlight-red-start
+import type { DocHandle } from "@automerge/react";
+// highlight-red-end
+import { repo, RepoProvider } from "./repo.ts";
+// highlight-red-start
+import type { RootDocument } from "./rootDoc.ts";
+// highlight-red-end
 // highlight-next-line
-import { getOrCreateRoot, RootDocument } from "./rootDoc.ts";
-
-const repo = new Repo({
-  network: [
-    new BroadcastChannelNetworkAdapter(),
-    new WebSocketClientAdapter("wss://sync.automerge.org"),
-  ],
-  storage: new IndexedDBStorageAdapter(),
-});
+import { getOrCreateRoot } from "./rootDoc.ts";
 
 // Add the repo to the global window object so it can be accessed in the browser console
 // This is useful for debugging and testing purposes.
 declare global {
   interface Window {
-    repo: Repo;
+    repo: typeof repo;
+    // highlight-red-start
     // We also add the handle to the global window object for debugging
     handle: DocHandle<RootDocument>;
+    // highlight-red-end
   }
 }
 window.repo = repo;
 
+// highlight-red-start
+// Create a new root document on every load for now
+window.handle = await repo.create<RootDocument>({ taskLists: [] });
+// highlight-red-end
 // highlight-start
-const rootDocUrl = getOrCreateRoot(repo);
-window.handle = await repo.find(rootDocUrl);
+// Either find or create the root document
+const rootDocUrl = await getOrCreateRoot(repo);
 // highlight-end
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Suspense fallback={<div>Loading a document...</div>}>
-      <RepoContext.Provider value={repo}>
-        <App docUrl={window.handle.url} />
-      </RepoContext.Provider>
-    </Suspense>
+    <RepoProvider value={repo}>
+      // highlight-red-start
+      <App docUrl={window.handle.url} />
+      // highlight-red-end
+      // highlight-next-line
+      <App docUrl={rootDocUrl} />
+    </RepoProvider>
   </React.StrictMode>,
 );
 ```
 
-Make sure you've removed this old code from `src/main.tsx`:
-```tsx
-// highlight-red-start
-- // Check the URL for a document to load
-- const locationHash = document.location.hash.substring(1);
-- // Depending if we have an AutomergeUrl, either find or create the document
-- if (isValidAutomergeUrl(locationHash)) {
--   const taskList = await repo.find(locationHash);
--   window.handle = repo.create({ taskLists: [taskList.url] });
-- } else {
--  const taskList = repo.create<TaskList>(initTaskList());
--   window.handle = repo.create({ taskLists: [taskList.url] });
--   // Set the location hash to the new document we just made.
--   document.location.hash = taskList.url;
-- }
-// highlight-red-end
-```
-
-Note that we no longer pull a document from the location hash, but instead load it out of local storage.
+We no longer need `window.handle`, so we've removed it.
 
 Let's validate that the root doc code is working so far:
 
@@ -143,3 +125,5 @@ If you open the application, you should be able to create multiple task lists an
 Now we have the foundation for our document management system. The root document serves as your personal storage space, keeping track of all documents you've opened. This makes it easy to find and access your documents again, even after closing the browser or switching devices.
 
 Next, we're going to add support for syncing our root document across devices.
+
+*See the [code for this step](https://github.com/automerge/automerge-repo-quickstart/compare/tutorial/05-multiple-task-lists...tutorial/06-persist-root-doc).*
