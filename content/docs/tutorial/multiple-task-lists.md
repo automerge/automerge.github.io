@@ -26,7 +26,7 @@ If this feels different to you from how a traditional database works, that's nor
 
 Our root document is going to track all the task lists the user has created or opened. Let's add a type for it in `src/rootDoc.ts`:
 
-```typescript file="src/rootDoc.ts"
+```typescript title="src/rootDoc.ts"
 import { type AutomergeUrl } from "@automerge/react";
 
 export type RootDocument = {
@@ -41,15 +41,16 @@ Intially we'll create a new root document on every page load and we'll put the U
 Add this code to `src/main.tsx` to create the root document:
 
 ```tsx title="src/main.tsx"
-// highlight-next-line
-import { RootDocument } from "./rootDoc.ts"
 // ..
+import { repo, RepoProvider } from "./repo.ts";
+// highlight-next-line
+import type { RootDocument } from "./rootDoc.ts";
 
 // Add the repo to the global window object so it can be accessed in the browser console
 // This is useful for debugging and testing purposes.
 declare global {
   interface Window {
-    repo: Repo;
+    repo: typeof repo;
     // We also add the handle to the global window object for debugging
     // highlight-next-line
     handle: DocHandle<RootDocument>;
@@ -63,12 +64,12 @@ const locationHash = document.location.hash.substring(1);
 if (isValidAutomergeUrl(locationHash)) {
   // highlight-start
   const taskList = await repo.find(locationHash);
-  window.handle = repo.create({ taskLists: [taskList.url] });
+  window.handle = await repo.create<RootDocument>({ taskLists: [taskList.url] });
   // highlight-end
 } else {
   // highlight-start
-  const taskList = repo.create<TaskList>(initTaskList());
-  window.handle = repo.create({ taskLists: [taskList.url] });
+  const taskList = await repo.create<TaskList>(initTaskList());
+  window.handle = await repo.create<RootDocument>({ taskLists: [taskList.url] });
   // Set the location hash to the new document we just made.
   document.location.hash = taskList.url;
   // highlight-end
@@ -76,25 +77,23 @@ if (isValidAutomergeUrl(locationHash)) {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Suspense fallback={<div>Loading a document...</div>}>
-      <RepoContext.Provider value={repo}>
-        <App docUrl={window.handle.url} />
-      </RepoContext.Provider>
-    </Suspense>
+    <RepoProvider value={repo}>
+      <App docUrl={window.handle.url} />
+    </RepoProvider>
   </React.StrictMode>,
 );
 ```
 
 Now, we're passing the URL of the root document to the `App` component, but the `App` component is still expecting a `TaskList` document, not a `RootDocument`. Let's fix that; add this code to the `App` component:
 
-```tsx
+```tsx title="src/components/App.tsx"
 // ..
+import { type AutomergeUrl } from "@automerge/react";
 import { TaskList } from "./TaskList";
 // highlight-start
-import { type AutomergeUrl, useDocument } from "@automerge/react";
-import { RootDocument } from "../rootDoc";
+import { useDocument } from "../repo";
+import type { RootDocument } from "../rootDoc";
 // highlight-end
-// ..
 
 function App({ docUrl }: { docUrl: AutomergeUrl }) {
   // highlight-start
@@ -112,13 +111,25 @@ function App({ docUrl }: { docUrl: AutomergeUrl }) {
         </h1>
       </header>
 
-      <main>
-        <div className="task-list">
-          // highlight-start
-          <TaskList docUrl={doc.taskLists[0]} />
-          // highlight-end
-        </div>
-      </main>
+      {/* Only the documents are inside these boundaries, so the rest of the
+          page still shows while they load or if they fail */}
+      <ErrorBoundary
+        fallback={
+          <div>
+            Couldn't load a document.{" "}
+            <button onClick={() => window.location.reload()}>Reload</button>
+          </div>
+        }
+      >
+        <Suspense fallback={<div>Loading a document...</div>}>
+          <main>
+            <div className="task-list">
+              // highlight-next-line
+              <TaskList docUrl={doc.taskLists[0]} />
+            </div>
+          </main>
+        </Suspense>
+      </ErrorBoundary>
       // ..
 ```
 
@@ -137,18 +148,17 @@ Now that we have a root document that can manage multiple task lists, we need so
 Add the following code to `src/components/DocumentList.tsx`
 
 ```tsx title="src/components/DocumentList.tsx"
-import React from "react";
-import { useDocument, AutomergeUrl } from "@automerge/react";
-import { TaskList } from "./TaskList";
+import type { AutomergeUrl } from "@automerge/react";
+import { useDocument } from "../repo";
+import type { RootDocument } from "../rootDoc";
+import type { TaskList } from "./TaskList";
 
-export interface DocumentList {
-  taskLists: AutomergeUrl[];
-}
-
-export const DocumentList: React.FC<{
+type DocumentListProps = {
   docUrl: AutomergeUrl;
-}> = ({ docUrl }) => {
-  const [doc, changeDoc] = useDocument<DocumentList>(docUrl, {
+};
+
+export function DocumentList({ docUrl }: DocumentListProps) {
+  const [doc] = useDocument<RootDocument>(docUrl, {
     suspense: true,
   });
 
@@ -163,16 +173,16 @@ export const DocumentList: React.FC<{
       </div>
     </div>
   );
-};
+}
 
 // Component to display document title
-const DocumentTitle: React.FC<{ docUrl: AutomergeUrl }> = ({ docUrl }) => {
+function DocumentTitle({ docUrl }: { docUrl: AutomergeUrl }) {
   const [doc] = useDocument<TaskList>(docUrl, { suspense: true });
 
-  // Get the first task's title or use a default
+  // Use the task list's title or a default
   const title = doc.title || "Untitled Task List";
   return <div>{title}</div>;
-};
+}
 ```
 
 Then render the `DocumentList` in `App.tsx`
@@ -197,16 +207,26 @@ function App({ docUrl }: { docUrl: AutomergeUrl }) {
         </h1>
       </header>
 
-      <main>
-        // highlight-start
-        <div className="document-list">
-          <DocumentList docUrl={docUrl} />
-        </div>
-        // highlight-end
-        <div className="task-list">
-          <TaskList docUrl={doc.taskLists[0]} />
-        </div>
-      </main>
+      {/* Only the documents are inside these boundaries, so the rest of the
+          page still shows while they load or if they fail */}
+      <ErrorBoundary
+        fallback={
+          <div>
+            Couldn't load a document.{" "}
+            <button onClick={() => window.location.reload()}>Reload</button>
+          </div>
+        }
+      >
+        <Suspense fallback={<div>Loading a document...</div>}>
+          <main>
+            // highlight-next-line
+            <DocumentList docUrl={docUrl} />
+            <div className="task-list">
+              <TaskList docUrl={doc.taskLists[0]} />
+            </div>
+          </main>
+        </Suspense>
+      </ErrorBoundary>
 
       <footer>
         <p className="footer-copy">
@@ -242,19 +262,23 @@ Here's what we need to do:
 Add the following code to `src/components/DocumentList.tsx`:
 
 ```tsx title="src/components/DocumentList.tsx"
-import React from "react";
-import { useDocument, AutomergeUrl } from "@automerge/react";
-import { TaskList } from "./TaskList";
+// ..
 
-import { RootDocument } from "../rootDoc";
-
-export const DocumentList: React.FC<{
+type DocumentListProps = {
   docUrl: AutomergeUrl;
   // highlight-start
   selectedDocument: AutomergeUrl | null;
   onSelectDocument: (docUrl: AutomergeUrl | null) => void;
-}> = ({ docUrl, selectedDocument, onSelectDocument }) => {
   // highlight-end
+};
+
+export function DocumentList({
+  docUrl,
+  // highlight-start
+  selectedDocument,
+  onSelectDocument,
+  // highlight-end
+}: DocumentListProps) {
   const [doc] = useDocument<RootDocument>(docUrl, {
     suspense: true,
   });
@@ -276,16 +300,9 @@ export const DocumentList: React.FC<{
       </div>
     </div>
   );
-};
+}
 
-// Component to display document title
-const DocumentTitle: React.FC<{ docUrl: AutomergeUrl }> = ({ docUrl }) => {
-  const [doc] = useDocument<TaskList>(docUrl, { suspense: true });
-
-  // Get the first task's title or use a default
-  const title = doc.title || "Untitled Task List";
-  return <div>{title}</div>;
-};
+// ..
 ```
 
 Add the following code to `src/components/App.tsx`:
@@ -314,21 +331,32 @@ function App({ docUrl }: { docUrl: AutomergeUrl }) {
         </h1>
       </header>
 
-      <main>
-        <div className="document-list">
-          // highlight-start
-          <DocumentList
-            docUrl={docUrl}
-            onSelectDocument={setSelectedDocUrl}
-            selectedDocument={selectedDocUrl}
-          />
-          // highlight-end
-        </div>
-        <div className="task-list">
-          // highlight-next-line
-          {selectedDocUrl ? <TaskList docUrl={selectedDocUrl} /> : null}
-        </div>
-      </main>
+      {/* Only the documents are inside these boundaries, so the rest of the
+          page still shows while they load or if they fail */}
+      <ErrorBoundary
+        fallback={
+          <div>
+            Couldn't load a document.{" "}
+            <button onClick={() => window.location.reload()}>Reload</button>
+          </div>
+        }
+      >
+        <Suspense fallback={<div>Loading a document...</div>}>
+          <main>
+            // highlight-start
+            <DocumentList
+              docUrl={docUrl}
+              onSelectDocument={setSelectedDocUrl}
+              selectedDocument={selectedDocUrl}
+            />
+            // highlight-end
+            <div className="task-list">
+              // highlight-next-line
+              {selectedDocUrl ? <TaskList docUrl={selectedDocUrl} /> : null}
+            </div>
+          </main>
+        </Suspense>
+      </ErrorBoundary>
 
       <footer>
         <p className="footer-copy">
@@ -349,34 +377,40 @@ Now when you initially load the app, the main task list will be empty, but you c
 
 Now that we can manage which task list is focused in the sidebar we can wire up task list creation. We'll add a button to the sidebar that allows us to create a new task list, and when clicked it will create a new task list document, register it in the root document, and fire the `onSelectDocument` callback to switch focus to the new task list.
 
-To create a new document from within a component we use the `useRepo` hook. This gives us access to the `Repo` which we can then call `Repo.find` on to create a new document for the new task list. Finally, we will add the new task list to the root document and fire the `onSelectDocument` callback to switch focus to the new task list.
+To create a new document from within a component we use the `useRepo` hook. This gives us access to the `Repo` which we can then call `Repo.create` on to create a new document for the new task list. Finally, we will add the new task list to the root document and fire the `onSelectDocument` callback to switch focus to the new task list.
 
 Add this code to the `DocumentList` component in `src/components/DocumentList.tsx`:
 
 ```tsx title="src/components/DocumentList.tsx"
-import React from "react";
+import type { AutomergeUrl } from "@automerge/react";
 // highlight-next-line
-import { useDocument, AutomergeUrl, useRepo } from "@automerge/react";
+import { useDocument, useRepo } from "../repo";
+import type { RootDocument } from "../rootDoc";
 // highlight-next-line
-import { initTaskList, TaskList } from "./TaskList";
+import { initTaskList, type TaskList } from "./TaskList";
 
-import { RootDocument } from "../rootDoc";
-
-export const DocumentList: React.FC<{
+type DocumentListProps = {
   docUrl: AutomergeUrl;
   selectedDocument: AutomergeUrl | null;
   onSelectDocument: (docUrl: AutomergeUrl | null) => void;
-}> = ({ docUrl, selectedDocument, onSelectDocument }) => {
+};
+
+export function DocumentList({
+  docUrl,
+  selectedDocument,
+  onSelectDocument,
+}: DocumentListProps) {
   // highlight-next-line
   const repo = useRepo();
+  // highlight-next-line
   const [doc, changeDoc] = useDocument<RootDocument>(docUrl, {
     suspense: true,
   });
 
   // highlight-start
-  const handleNewDocument = () => {
-    const newTaskList = repo.create<TaskList>(initTaskList());
-    changeDoc((d) => d.taskLists.push(newTaskList.url));
+  const handleNewDocument = async () => {
+    const newTaskList = await repo.create<TaskList>(initTaskList());
+    await changeDoc((d) => d.taskLists.push(newTaskList.url));
     onSelectDocument(newTaskList.url);
   };
   // highlight-end
@@ -398,17 +432,12 @@ export const DocumentList: React.FC<{
       <button onClick={handleNewDocument}>+ Task List</button>
     </div>
   );
-};
+}
 
-// Component to display document title
-const DocumentTitle: React.FC<{ docUrl: AutomergeUrl }> = ({ docUrl }) => {
-  const [doc] = useDocument<TaskList>(docUrl, { suspense: true });
-
-  // Get the first task's title or use a default
-  const title = doc.title || "Untitled Task List";
-  return <div>{title}</div>;
-};
+// ..
 ```
+
+Here we wait for `repo.create` and `changeDoc`, so the new task list is created and saved in the root document before we select it.
 
 Now if you load up the app you'll see a "+ Task List" button in the sidebar. Clicking this will create a new task list document, register it in the root document, and switch focus to the new task list.
 
@@ -423,53 +452,78 @@ Here's how we'll do it:
 * First, update the initialization logic to create an empty root document if it doesn't exist
 * Add hash management to the `App` component using the `useHash` function from [`react-use`](https://www.npmjs.com/package/react-use)
 
-First, let's update our initialization logic. Remove the lines highlighted in red in the following code snippet, and replace them with the single line `window.handle = repo.create({ taskLists: []})` that follows.
+First, let's update our initialization logic. Remove the lines highlighted in red in the following code snippet, and add the highlighted lines that follow.
 
 ```tsx title="src/main.tsx"
 // ..
 
 // highlight-red-start
+import { initTaskList, type TaskList } from "./components/TaskList.tsx";
+import { type DocHandle, isValidAutomergeUrl } from "@automerge/react";
+// highlight-red-end
+// highlight-next-line
+import type { DocHandle } from "@automerge/react";
+import { repo, RepoProvider } from "./repo.ts";
+import type { RootDocument } from "./rootDoc.ts";
+
+// ..
+
+// highlight-red-start
+// Check the URL for a document to load
+const locationHash = document.location.hash.substring(1);
 // Depending if we have an AutomergeUrl, either find or create the document
 if (isValidAutomergeUrl(locationHash)) {
   const taskList = await repo.find(locationHash);
-  window.handle = repo.create({ taskLists: [taskList.url] });
+  window.handle = await repo.create<RootDocument>({ taskLists: [taskList.url] });
 } else {
-  const taskList = repo.create<TaskList>(initTaskList());
-  window.handle = repo.create({ taskLists: [taskList.url] });
+  const taskList = await repo.create<TaskList>(initTaskList());
+  window.handle = await repo.create<RootDocument>({ taskLists: [taskList.url] });
   // Set the location hash to the new document we just made.
   document.location.hash = taskList.url;
 }
 // highlight-red-end
-window.handle = repo.create({ taskLists: [] });
+// highlight-start
+// Create a new root document on every load for now
+window.handle = await repo.create<RootDocument>({ taskLists: [] });
+// highlight-end
 
 // ..
 ```
 
 At this point, loading the application will give you no selected task list at all and creating new task lists via the sidebar will populate the UI but not update the URL hash.
 
-Let's add URL hash management to the `App` component. First, install the `react-use` package:
-
-```bash
-npm install react-use
-```
-
-Then, update the `App` component to use the `useHash` hook:
+Let's add URL hash management to the `App` component. `react-use` is already installed in the project, so update the `App` component to use the `useHash` hook:
 
 ```tsx title="src/components/App.tsx"
-// ..
-// highlight-start
-import { type AutomergeUrl, isValidAutomergeUrl } from "@automerge/react";
+import automergeLogo from "/automerge.png";
+import "@picocss/pico/css/pico.min.css";
+import { Suspense } from "react";
+import { ErrorBoundary } from "react-error-boundary";
+// highlight-next-line
+import { isValidAutomergeUrl, type AutomergeUrl } from "@automerge/react";
+import { TaskList } from "./TaskList";
+import { DocumentList } from "./DocumentList";
+// highlight-next-line
 import { useHash } from "react-use";
-// highlight-end
+// highlight-red-start
+import { useDocument } from "../repo";
+import type { RootDocument } from "../rootDoc";
+import { useState } from "react";
+// highlight-red-end
 
 function App({ docUrl }: { docUrl: AutomergeUrl }) {
+  // highlight-red-start
+  const [doc] = useDocument<RootDocument>(docUrl, {
+    suspense: true,
+  });
+  const [selectedDocUrl, setSelectedDocUrl] = useState<AutomergeUrl | null>(
+    null,
+  );
+  // highlight-red-end
   // highlight-start
   const [hash, setHash] = useHash();
   const cleanHash = hash.slice(1); // Remove the leading '#'
-  const selectedDocUrl =
-    cleanHash && isValidAutomergeUrl(cleanHash)
-      ? (cleanHash as AutomergeUrl)
-      : null;
+  const selectedDocUrl = isValidAutomergeUrl(cleanHash) ? cleanHash : null;
   // highlight-end
 
   return (
@@ -481,26 +535,30 @@ function App({ docUrl }: { docUrl: AutomergeUrl }) {
         </h1>
       </header>
 
-      <main>
-        <div className="document-list">
-          <DocumentList
-            docUrl={docUrl}
-            // highlight-start
-            onSelectDocument={(url) => {
-              if (url) {
-                setHash(url);
-              } else {
-                setHash("");
-              }
-            }}
-            // highlight-end
-            selectedDocument={selectedDocUrl}
-          />
-        </div>
-        <div className="task-list">
-          {selectedDocUrl ? <TaskList docUrl={selectedDocUrl} /> : null}
-        </div>
-      </main>
+      {/* Only the documents are inside these boundaries, so the rest of the
+          page still shows while they load or if they fail */}
+      <ErrorBoundary
+        fallback={
+          <div>
+            Couldn't load a document.{" "}
+            <button onClick={() => window.location.reload()}>Reload</button>
+          </div>
+        }
+      >
+        <Suspense fallback={<div>Loading a document...</div>}>
+          <main>
+            <DocumentList
+              docUrl={docUrl}
+              // highlight-next-line
+              onSelectDocument={(url) => setHash(url ?? "")}
+              selectedDocument={selectedDocUrl}
+            />
+            <div className="task-list">
+              {selectedDocUrl ? <TaskList docUrl={selectedDocUrl} /> : null}
+            </div>
+          </main>
+        </Suspense>
+      </ErrorBoundary>
 
       <footer>
         <p className="footer-copy">
@@ -519,16 +577,21 @@ This is almost there. Loading the app now you'll see that creating new task list
 We'll fix this in the `DocumentList` as this is the component responsible for managing the list of task lists. We need to ensure that when a new task list is created or looked up, it is also registered in the root document. Update `DocumentList.tsx` to include the registration logic:
 
 ```tsx title="src/components/DocumentList.tsx"
-// ..
-/
 // highlight-next-line
 import { useEffect } from "react";
+// ..
 
-export const DocumentList: React.FC<{
+type DocumentListProps = {
   docUrl: AutomergeUrl;
   selectedDocument: AutomergeUrl | null;
   onSelectDocument: (docUrl: AutomergeUrl | null) => void;
-}> = ({ docUrl, selectedDocument, onSelectDocument }) => {
+};
+
+export function DocumentList({
+  docUrl,
+  selectedDocument,
+  onSelectDocument,
+}: DocumentListProps) {
   const repo = useRepo();
   const [doc, changeDoc] = useDocument<RootDocument>(docUrl, {
     suspense: true,
@@ -545,16 +608,16 @@ export const DocumentList: React.FC<{
   }, [selectedDocument, changeDoc]);
   // highlight-end
 
-  const handleNewDocument = () => {
-    const newTaskList = repo.create<TaskList>(initTaskList());
-    changeDoc((d) => d.taskLists.push(newTaskList.url));
+  const handleNewDocument = async () => {
+    const newTaskList = await repo.create<TaskList>(initTaskList());
+    await changeDoc((d) => d.taskLists.push(newTaskList.url));
     onSelectDocument(newTaskList.url);
   };
 
   return (
     // ..
   );
-};
+}
 ```
 
 ### Checking it works
@@ -564,3 +627,5 @@ Now, you should be able to load the application, create a new task list and see 
 ## Next Steps
 
 We're keeping track of our tasks lists in the root document, but every time we refresh we still lose the whole root document. In the next section we'll persist the root document so that it survives page reloads and browser restarts. This will allow us to keep track of all the task lists we've created, even if we close the browser or switch devices.
+
+*See the [code for this step](https://github.com/automerge/automerge-repo-quickstart/compare/tutorial/04-network-sync...tutorial/05-multiple-task-lists).*
