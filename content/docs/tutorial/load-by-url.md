@@ -20,33 +20,22 @@ The end result of this is that you can load the application and then share the U
 Add the highlighted code to `src/main.tsx` to load a document by URL or create a new one if it doesn't exist:
 
 ```tsx title="src/main.tsx"
-import React, { Suspense } from "react";
+import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./components/App.tsx";
 import "./index.css";
 
-// highlight-next-line
-import { initTaskList, TaskList } from "./components/TaskList.tsx";
-import {
-  Repo,
-  BroadcastChannelNetworkAdapter,
-  IndexedDBStorageAdapter,
-  // highlight-next-line
-  isValidAutomergeUrl,
-  // highlight-next-line
-  DocHandle,
-} from "@automerge/react";
-
-const repo = new Repo({
-  network: [new BroadcastChannelNetworkAdapter()],
-  storage: new IndexedDBStorageAdapter(),
-});
+// highlight-start
+import { initTaskList, type TaskList } from "./components/TaskList.tsx";
+import { type DocHandle, isValidAutomergeUrl } from "@automerge/react";
+// highlight-end
+import { repo } from "./repo.ts";
 
 // Add the repo to the global window object so it can be accessed in the browser console
 // This is useful for debugging and testing purposes.
 declare global {
   interface Window {
-    repo: Repo;
+    repo: typeof repo;
     // highlight-start
     // We also add the handle to the global window object for debugging
     handle: DocHandle<TaskList>;
@@ -62,7 +51,7 @@ const locationHash = document.location.hash.substring(1);
 if (isValidAutomergeUrl(locationHash)) {
   window.handle = await repo.find(locationHash);
 } else {
-  window.handle = repo.create<TaskList>(initTaskList());
+  window.handle = await repo.create<TaskList>(initTaskList());
   // Set the location hash to the new document we just made.
   document.location.hash = window.handle.url;
 }
@@ -70,9 +59,7 @@ if (isValidAutomergeUrl(locationHash)) {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Suspense fallback={<div>Loading a document...</div>}>
-      <App taskList={initTaskList()} />
-    </Suspense>
+    <App taskList={initTaskList()} />
   </React.StrictMode>,
 );
 ```
@@ -81,9 +68,9 @@ Note that if the handle doesn't exist, we initialize it with `initTaskList()`, w
 
 ### Testing DocHandle loading
 
-Let's check this works. First, open the application at `localhost:5173`. You should see that the URL of the browser gets updated to something like `http://localhost:5173/#automerge:2mdM9TnM2sJgLhHhYjyBzfusSsyr`. Now, copy that URL and open it in a new tab. At this point we should have the same handle loaded in both tabs, lets check that.
+Let's check this works. First, open the application at `localhost:5173`. You should see that the URL of the browser gets updated to something like `http://localhost:5173/#automerge:2mdM9TnM2sJgLhHhYjyBzfusSsyr`.
 
-In the first tab open the console and type:
+Open the console and type:
 
 ```js
 console.log(window.handle.doc())
@@ -91,22 +78,22 @@ console.log(window.handle.doc())
 
 You should see a basic task list data structure
 
-Now, in the second tab, open the console and type the same command. You should see that the title of the task list in the second tab is the same as in the first.
-
-We can even update the task list in one tab and see the changes reflected in the other tab. In the first tab type:
+Now update the title:
 
 ```js
-window.handle.change(d => d.title = "My task list")
+await window.handle.change(d => d.title = "My task list")
 ```
 
-Then in the second tab type:
+Now, copy that URL and open it in a new tab, then type:
 
 ```js
 console.log(window.handle.doc().title)
 ```
 
-You should see that the title in the second tab has been updated to "My task list".
+You should see that the title in the new tab is "My task list".
 
 ### Next Step
 
 Now that we can easily share documents by URL, it's time to update our React application to store its state in Automerge.
+
+*See the [code for this step](https://github.com/automerge/automerge-repo-quickstart/compare/tutorial/01-local-storage...tutorial/02-load-by-url).*
