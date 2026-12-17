@@ -25,8 +25,8 @@ If you're hungry for more:
 - Dive deeper into how Automerge [stores](/docs/reference/under-the-hood/storage/) and [merges](/docs/reference/under-the-hood/merge-rules/) documents in the 'Under the Hood' section
 - Explore advanced features like:
   - [Rich Text Editing](/docs/cookbook/rich-text-prosemirror-vanilla/)
-  - [Custom Network Adapters](/docs/reference/repositories/networking/)
-  - [Custom Storage Adapters](/docs/reference/repositories/storage/)
+  - [Custom Network Adapters](/docs/reference/subduction/networking/#custom-network-adapters)
+  - [Custom Storage Adapters](/docs/reference/subduction/storage/#custom-storage-adapters)
 
 ## Community
 
