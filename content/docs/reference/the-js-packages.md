@@ -52,6 +52,16 @@ is also in development as an alpha package.)*
 See [Framework Bindings](/docs/reference/repositories/framework-bindings/) for
 usage examples.
 
+## Editor bindings
+
+- [`@automerge/prosemirror`](https://www.npmjs.com/package/@automerge/prosemirror):
+  collaborative rich text editing with ProseMirror (see the
+  [React](/docs/cookbook/rich-text-prosemirror-react/) and
+  [VanillaJS](/docs/cookbook/rich-text-prosemirror-vanilla/) cookbook guides).
+- [`@automerge/automerge-codemirror`](https://www.npmjs.com/package/@automerge/automerge-codemirror):
+  collaborative plain text editing with CodeMirror 6 (requires a root
+  `DocHandle` rather than a sub-handle).
+
 ## Relationship between `@automerge/automerge` and `@automerge/automerge-repo`
 
 `@automerge/automerge` implements the CRDT data model, history, and compact

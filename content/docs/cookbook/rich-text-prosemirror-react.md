@@ -3,124 +3,73 @@ title: Prosemirror + React + Automerge
 template: docs
 ---
 
-<div class="caution">
-
-This documentation is currently outdated for Automerge Repo 3. Updated documentation will be following soon.
-
-</div>
-
 Automerge supports rich text editing on top of [ProseMirror](https://prosemirror.net/). This guide will show you how to set up a simple collaborative rich text editor in React using Automerge and ProseMirror.
 
-All the code here can be found at https://github.com/automerge/automerge-prosemirror/tree/main/examples/react
+All the code here can be found in the runnable example at https://github.com/automerge/automerge-prosemirror/tree/main/examples/react
 
-First, create a an example vite app using the `@automerge/vite-app` template. This will give you a basic React app with the Automerge dependencies already installed.
+This guide assumes you already have a React app configured with Automerge Repo — exporting `repo`, `RepoProvider`, and `useDocHandle` from `src/repo.ts` via `createRepoHooks(repo)`. See [Framework Bindings](/docs/reference/repositories/framework-bindings/#react) and [Library Initialization](/docs/reference/library-initialization/) if you haven't set that up yet.
 
-```bash
-yarn create @automerge/vite-app
-```
-
-Then install our prosemirror dependencies
-
+First, install the ProseMirror dependencies:
 
 ```bash
-yarn add @automerge/prosemirror prosemirror-example-setup prosemirror-model prosemirror-state prosemirror-view
+npm install @automerge/prosemirror prosemirror-example-setup prosemirror-model prosemirror-state prosemirror-view
 ```
 
-Now, the app created by `@automerge/vite-app` creates a document which contains a `Counter`, but we want a `string` which will contain the text. Modify `main.tsx` so that the handle initialization logic looks like this:
+Next, make sure the document you open or create has a `text` string field to hold the rich text content. For example, in `src/main.tsx` you can load the document URL from the browser's hash fragment or create a new document:
 
 ```tsx title="src/main.tsx"
-...
+const rootDocUrl = document.location.hash.substring(1)
 let handle
 if (isValidAutomergeUrl(rootDocUrl)) {
   handle = await repo.find(rootDocUrl)
 } else {
-  handle = repo.create({text: ""})
+  handle = await repo.create({ text: "" })
 }
-...
+const docUrl = handle.url
+document.location.hash = docUrl
 ```
 
-First, let's create a basic skeleton component which just loads the document handle. The prosemirror bindings require that the document handle be loaded before we begin, so we'll add a bit of boilerplate to achieve this:
+Pass `docUrl` to your `<App docUrl={docUrl} />` component wrapped in `<RepoProvider value={repo}>`.
+
+Now we're going to create the ProseMirror editor in `src/App.tsx`. ProseMirror manages its own UI and state and just needs a DOM element to mount into. We'll use `useRef` for the mount element and `useDocHandle` from `./repo` to get the `DocHandle` (which is ready as soon as it's returned):
 
 ```tsx title="src/App.tsx"
-import { AutomergeUrl } from "@automerge/automerge-repo"
-import { useHandle } from "@automerge/automerge-repo-react-hooks"
-import { useEffect, useState } from "react"
-
-function App({ docUrl }: { docUrl: AutomergeUrl }) {
-  const handle = useHandle<{text: string}>(docUrl)
-  const [loaded, setLoaded] = useState(handle && handle.docSync() != null)
-  useEffect(() => {
-    if (handle != null) {
-      handle.whenReady().then(() => {
-        if (handle.docSync() != null) {
-          setLoaded(true)
-        }
-      })
-    }
-  }, [handle])
-
-  return <div id="editor"></div>
-}
-
-export default App
-```
-
-Now, we're going to create a ProseMirror editor. Prosemirror manages its own UI and state, it just needs to be attached to the DOM somehow. To achieve this we'll use the `useRef` hook to get hold of a reference to a dom element inside a React component which we can pass to prosemirror.
-
-```tsx title="src/App.tsx"
-import { AutomergeUrl } from "@automerge/automerge-repo"
-import { useHandle } from "@automerge/automerge-repo-react-hooks"
-// highlight-start
-import { useEffect, useRef, useState } from "react"
-import {EditorState} from "prosemirror-state"
-import {EditorView} from "prosemirror-view"
-import {exampleSetup} from "prosemirror-example-setup"
+import { type AutomergeUrl } from "@automerge/automerge-repo"
+import { useDocHandle } from "./repo"
+import { useEffect, useRef } from "react"
+import { EditorState } from "prosemirror-state"
+import { EditorView } from "prosemirror-view"
+import { exampleSetup } from "prosemirror-example-setup"
 import { init } from "@automerge/prosemirror"
 import "prosemirror-example-setup/style/style.css"
 import "prosemirror-menu/style/menu.css"
 import "prosemirror-view/style/prosemirror.css"
 import "./App.css"
-// highlight-end
 
 function App({ docUrl }: { docUrl: AutomergeUrl }) {
   const editorRoot = useRef<HTMLDivElement>(null)
-  const handle = useHandle<{text: string}>(docUrl)
-  const [loaded, setLoaded] = useState(handle && handle.docSync() != null)
-  useEffect(() => {
-    if (handle != null) {
-      handle.whenReady().then(() => {
-        if (handle.docSync() != null) {
-          setLoaded(true)
-        }
-      })
-    }
-  }, [handle])
+  const handle = useDocHandle<{ text: string }>(docUrl)
 
-  // highlight-start
-  const [view, setView] = useState<EditorView | null>(null)
   useEffect(() => {
-    if (editorRoot.current != null && loaded) {
+    let view: EditorView | undefined
+
+    if (editorRoot.current != null && handle != null) {
       // This is the integration with Automerge
-      const { pmDoc: doc, schema, plugin } = init(handle!, ["text"])
-      const plugins = exampleSetup({schema})
-      plugins.push(plugin)
-      const view = new EditorView(editorRoot.current, {
+      const { pmDoc, schema, plugin } = init(handle, ["text"])
+      view = new EditorView(editorRoot.current, {
         state: EditorState.create({
           schema,
-          plugins,
-          doc,
+          plugins: [...exampleSetup({ schema }), plugin],
+          doc: pmDoc,
         }),
       })
-      setView(view)
     }
     return () => {
-      if (view) {
+      if (view != null) {
         view.destroy()
-        setView(null)
       }
     }
-  }, [editorRoot, loaded])
-  // highlight-end
+  }, [editorRoot, handle])
 
   return <div id="editor" ref={editorRoot}></div>
 }
