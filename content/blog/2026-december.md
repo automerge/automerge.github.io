@@ -96,7 +96,7 @@ const { doc: signed, outcome } = Automerge.insertSignatures(doc, signatures)
 outcome.status // "completed"
 ```
 
-Signing each keystroke would be a lot of extra data, so we've designed signatures to retire all but the head, and use Merkle proofs for prior commits.
+Signing each keystroke would be a lot of extra data, so only retain the last signature per author session. There's research happening to extend cryptographic proofs, so stay tuned for more!
 
 ### View Points
 
