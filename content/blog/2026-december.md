@@ -96,7 +96,7 @@ const { doc: signed, outcome } = Automerge.insertSignatures(doc, signatures)
 outcome.status // "completed"
 ```
 
-Signing each keystroke would be a lot of extra data, so only retain the last signature per author session. There's research happening to extend cryptographic proofs, so stay tuned for more!
+Signing each keystroke would be a lot of extra data, so we only retain the last signature per author session and the rest are covered by the parent hashes. There's research happening to extend cryptographic proofs, so stay tuned for more!
 
 ### View Points
 
