@@ -2,7 +2,7 @@
   description = "The Automerge website";
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-26.05";
+    nixpkgs.url = "nixpkgs/nixos-26.11";
 
     command-utils.url = "git+https://tangled.org/expede.wtf/nix-command-utils";
     flake-utils.url = "github:numtide/flake-utils";
@@ -74,7 +74,7 @@
             src = ./.;
             inherit nodejs;
 
-            npmDepsHash = "sha256-GYLbEzgdOFNqeDrUehxOQB6MxVeRIC+EuKsn6qForAA=";
+            npmDepsHash = "sha256-6lq/MqOG0SLDckYadvgix9Nq6WJtY4PS6f9F9cEkrRo=";
 
             # The build system is invoked directly rather than via
             # `npm run build` so we can silence Node's experimental
