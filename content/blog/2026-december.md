@@ -23,7 +23,7 @@ Our first community call of 2027 is on **January 15 at 16:00 UTC**. [RSVP on Lum
 
 After a lot of hard work from [Alex Good], [Fintan Halpenny], [Alex Currie-Clark], [Orion Henry], [John Mumm], and [Brooklyn Zelenka], [`@automerge/automerge-repo` v3.0.0][repo 3.0.0] went out this month 🎉 Thank you also to [Darcy Parker], whose steady stream of fixes runs all through this release, to [Maciek Sakrejda] for keeping v2 document IDs looking the way they did ([#788][repo-788]), and to everyone who contributed code, and those that tried the pre-releases.
 
-Repo 3.0 is the biggest change to Automerge Repo to date. It gives a lot more freedom the networking and storage backends, and has support for doc types beyond Automerge. It uses [Sedimentree] as the basic unit of sync, and ships with [Subduction] as the default sync implementation. This enables things like end-to-end encryption, syncing heterogeneous doc types, and more efficient sync servers.
+Repo 3.0 is the biggest change to Automerge Repo to date. It gives a lot more freedom in the networking and storage backends, and has support for doc types beyond Automerge. It uses [Sedimentree] as the basic unit of sync, and ships with [Subduction] as the default sync implementation. This enables things like end-to-end encryption, syncing heterogeneous doc types, and more efficient sync servers.
 
 Here's a short example of what setting up a repo looks like under repo 3.0:
 
@@ -67,7 +67,7 @@ await handle.keyhive().addMemberFromContactCard(aliceCard, Power.read())
 await handle.keyhive().revokeMember(aliceId)
 ```
 
-[John Mumm] did most of the work on the integration ([#789][repo-789]), along with a lot of smaller fixes to make it feel snappy. The Keyhive integration is still an alpha: the API may change, we have a red team audit still coming next year. Being very cautious with security is always a good idea, so use at your own risk at this stage.
+[John Mumm] did most of the work on the integration ([#789][repo-789]), along with a lot of smaller fixes to make it feel snappy. The Keyhive integration is still an alpha: the API may change, and we still have a red team audit coming next year. Being very cautious with security is always a good idea, so use at your own risk at this stage.
 
 ### Editor Bindings
 
@@ -75,7 +75,7 @@ await handle.keyhive().revokeMember(aliceId)
 
 ## {{include:logo-icon}} Automerge
 
-[Automerge 3.6.0][am 3.6.0] for JavaScript and `automerge` 0.13.0 for Rust is out. It also includes [author masking][November post], which we covered last month.
+[Automerge 3.6.0][am 3.6.0] for JavaScript and `automerge` 0.13.0 for Rust are out. They also include [author masking][November post], which we covered last month.
 
 ### Optional Signed History
 
@@ -137,7 +137,7 @@ This also sets up the pattern for doing invite links with broader permissions.
 
 ### Hardening
 
-We're always hardening the system. This month 
+We're always hardening the system. This month's changes include:
 
 - **Padding.** Content now uses [Padmé] padding, which is the same as what's used in iMessage and others. It costs about 12% overhead on average, and makes compression oracles more difficult to exploit ([#339][kh-339]).
 - **Zeroization.** We did an audit and found a few places that secrets were left in memory; they're now overwritten with zeroes when they're no longer needed ([#312][kh-312]).
@@ -146,7 +146,7 @@ We're always hardening the system. This month
 
 [Brooke Zelenka] wrote a more aggressive in-memory Keyline (membership evaluator), and moved the prior one to be a simpler reference implementation ([#404][kh-404]). The first query after an insert went from 24.6 ms to 73 µs, and ingesting certificates one at a time went from 25 s to 5.8 ms. There's a lot of low hanging fruit, and we expect to continue to speed up Keyline over time.
 
-### ️Post-Quantum
+### Post-Quantum
 
 On December 9, we published [_Quantum of Solace_][quantum of solace], a lab note sharing our current thinking on what a post-quantum Keyhive would look like. It's not a formal announcement, and the details could still change. Keyhive's secrets are long-lived, and some of its signatures can never be rotated, so "harvest now, decrypt later" is a real concern for our use case. 
 
