@@ -129,7 +129,7 @@ If your Deno process doesn't have filesystem permission, initialize the
 WebAssembly module manually from base64:
 
 ```typescript
-import { automergeWasmBase64 } from "npm:@automerge/automerge/automerge.wasm.base64.js"
+import { automergeWasmBase64 } from "npm:@automerge/automerge/automerge.wasm.base64"
 import * as Automerge from "npm:@automerge/automerge/slim"
 
 await Automerge.initializeBase64Wasm(automergeWasmBase64)
@@ -141,7 +141,7 @@ Val.town is a cloud-based Deno execution platform. Here's a minimal "val" that
 fetches a document by ID and returns its contents as JSON:
 
 ```typescript
-import { automergeWasmBase64 } from "npm:@automerge/automerge/automerge.wasm.base64.js"
+import { automergeWasmBase64 } from "npm:@automerge/automerge/automerge.wasm.base64"
 import {
   Repo,
   initializeBase64Wasm as initAutomerge,
@@ -202,7 +202,7 @@ can initialize WASM manually:
 Both packages expose raw and base64 WASM exports:
 
 - Automerge: `@automerge/automerge/automerge.wasm` and
-  `@automerge/automerge/automerge.wasm.base64.js` (`automergeWasmBase64`).
+  `@automerge/automerge/automerge.wasm.base64` (`automergeWasmBase64`).
 - Subduction: `@automerge/subduction/wasm` and
   `@automerge/subduction/wasm-base64`.
 
@@ -249,7 +249,7 @@ const repo = new Repo({
 In environments where you can only load JavaScript files:
 
 ```javascript
-import { automergeWasmBase64 } from "@automerge/automerge/automerge.wasm.base64.js"
+import { automergeWasmBase64 } from "@automerge/automerge/automerge.wasm.base64"
 import {
   Repo,
   initializeBase64Wasm as initAutomerge,
